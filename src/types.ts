@@ -1,0 +1,71 @@
+export interface PromptDimensions {
+  subject: string;
+  environment: string;
+  lighting: string;
+  camera: string;
+  renderStyle: string;
+}
+
+export type TargetModel = 'universal' | 'midjourney' | 'flux' | 'sdxl' | 'dalle3' | 'imagen3';
+
+export interface ModelPrompts {
+  universal: string;
+  midjourney: string;
+  flux: string;
+  sdxl: string;
+  dalle3: string;
+  imagen3: string;
+}
+
+export interface TechnicalSpecs {
+  focalLength: string;
+  aperture: string;
+  iso: string;
+  lightingType: string;
+  colorMood: string;
+  estimatedAge: string;
+  composition: string;
+  colorPalette: string[];
+}
+
+export interface PromptVariation {
+  title: string;
+  prompt: string;
+}
+
+export interface AnalysisResult {
+  dimensions: PromptDimensions;
+  masterPrompt: string;
+  negativePrompt: string;
+  modelPrompts: ModelPrompts;
+  technicalSpecs: TechnicalSpecs;
+  variations: PromptVariation[];
+}
+
+export interface HistoryItem {
+  id: string;
+  timestamp: number;
+  thumbnail: string;
+  prompt: string;
+  targetModel: TargetModel;
+  dimensions: PromptDimensions;
+  aspectRatio: string;
+}
+
+export interface SamplePortrait {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: 'studio' | 'cinematic' | 'cyberpunk' | 'editorial' | 'natural';
+  imageUrl: string;
+  presetData: AnalysisResult;
+}
+
+export interface CustomizerSettings {
+  aspectRatio: string;
+  stylizeLevel: number;
+  lightingTemp: 'neutral' | 'warm' | 'cool' | 'golden_hour' | 'cyber_neon';
+  lensFocal: '24mm' | '35mm' | '50mm' | '85mm' | '135mm';
+  filmStock: 'none' | 'kodak_portra' | 'fuji_provia' | 'cinestill_800t' | 'monochrome_tri_x';
+  rawMode: boolean;
+}
