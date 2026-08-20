@@ -1,5 +1,14 @@
 import { SamplePortrait } from '../types';
 
+export const MODEL_TABS = [
+  { id: 'universal', name: 'Universal 8K', badge: '🌐' },
+  { id: 'midjourney', name: 'Midjourney v6', badge: '🎨' },
+  { id: 'flux', name: 'FLUX.1 Pro', badge: '⚡' },
+  { id: 'sdxl', name: 'SDXL Raw', badge: '🔮' },
+  { id: 'dalle3', name: 'DALL-E 3', badge: '✨' },
+  { id: 'imagen3', name: 'Imagen 3', badge: '💎' },
+] as const;
+
 export const SAMPLE_PORTRAITS: SamplePortrait[] = [
   {
     id: 'sample-1',
