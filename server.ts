@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
@@ -16,7 +17,7 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Initialize Google GenAI
+// Dynamic GenAI client
 let aiClient: GoogleGenAI | null = null;
 function getGenAI(): GoogleGenAI | null {
   if (!aiClient && process.env.GEMINI_API_KEY) {
@@ -53,10 +54,10 @@ function generateSmartMockAnalysis(sampleContext?: string, lang: string = 'es') 
       ? 'Fotografía editorial cinematográfica 8K, retrato medio hiperrealista de una persona con piel texturizada, poros naturales, iluminación Rembrandt con luz de contra azul platino, fondo desenfocado con bokeh suave, capturada con Hasselblad 85mm f/1.4, resolución 8K, gradación Kodak Portra 400, máxima fidelidad fotográfica.'
       : 'Award-winning high-fashion editorial portrait, 8K hyper-detailed authentic skin pores and specular iris catchlights, cinematic Rembrandt lighting paired with sharp platinum-cyan rim light, shallow depth of field, shot on Hasselblad 85mm f/1.4 lens, 8K resolution, Kodak Portra 400 color science, pristine photorealistic masterpiece.',
     identityPreservedPrompt: isSpanish
-      ? '[IDENTITY LOCK — 100% FACIAL LIKENESS & ZERO FACIAL HALLUCINATION]: Exact facial identity of Thiago. The subject\'s face MUST strictly reproduce the identical facial bone structure, exact eye shape and color, nose bridge, lips, and sculpted jawline. Short dark brown hair with volume. Natural skin tone with authentic micro-pores. Body build: athletic and proportionate. Maintain 100% biometric facial geometry consistency without distortion, beauty filters, or artificial smoothing. The subject is styled identically to the reference photo with Rembrandt lighting and Hasselblad 85mm lens.'
+      ? '[IDENTITY LOCK — 100% FACIAL LIKENESS & ZERO FACIAL HALLUCINATION]: Exact facial identity of Thiago. The subject\'s face MUST strictly reproduce the identical facial bone structure, exact eye shape and color, nose bridge, lips, and sculpted jawline. Short dark brown hair with volume. Natural skin tone with authentic micro-pores. Body build: athletic and proportionate. Maintain 100% biometric facial geometry consistency without distortion, beauty filters, or artificial smoothing.'
       : '[IDENTITY LOCK — 100% FACIAL LIKENESS & ZERO FACIAL HALLUCINATION]: Exact facial identity of Thiago. The subject\'s face MUST strictly reproduce the identical facial bone structure, exact eye shape and color, nose bridge, lips, and sculpted jawline. Short dark brown hair with volume. Natural skin tone with authentic micro-pores. Body build: athletic and proportionate. Maintain 100% biometric facial geometry consistency without distortion, beauty filters, or artificial smoothing.',
     negativePrompt:
-      'low quality, bad anatomy, deformed limbs, blurry, extra fingers, cartoon, 3d render, plastic skin, doll face, oversaturated, watermark, signature, text, out of focus, duplicate, jpeg artifacts, bad eyes, unnatural smooth skin, mutated hands, beauty filter, fake face, distorted geometry',
+      'low quality, bad anatomy, deformed limbs, blurry, extra fingers, cartoon, 3d render, plastic skin, doll face, oversaturated, watermark, signature, text, out of focus, duplicate, jpeg artifacts, bad eyes, unnatural smooth skin, mutated hands, beauty filter, fake face, distorted geometry, extra limbs, bad proportions, bad hands, missing fingers',
     modelPrompts: {
       universal:
         'High-end editorial portrait of a person, authentic hyper-detailed facial textures, natural skin pores, cinematic Rembrandt lighting with platinum blue rim backlight, shallow depth of field, 85mm f/1.4 lens, 8k resolution, photorealistic perfection.',
@@ -79,7 +80,7 @@ function generateSmartMockAnalysis(sampleContext?: string, lang: string = 'es') 
       colorMood: 'Cinematic Platinum & Warm Daylight',
       estimatedAge: '20-28',
       composition: 'Rule of Thirds / Medium Close-up',
-      colorPalette: ['#09090B', '#16161D', '#2563EB', '#06B6D4', '#E2E8F0'],
+      colorPalette: ['#09090B', '#16161D', '#D4AF37', '#F59E0B', '#E2E8F0'],
     },
     variations: [
       {
@@ -103,6 +104,32 @@ function generateSmartMockAnalysis(sampleContext?: string, lang: string = 'es') 
     ],
   };
 }
+
+// Save & Configure API Key Endpoint
+app.post('/api/config-key', (req, res) => {
+  try {
+    const { apiKey } = req.body;
+    if (!apiKey || typeof apiKey !== 'string') {
+      return res.status(400).json({ success: false, error: 'API Key is required' });
+    }
+
+    process.env.GEMINI_API_KEY = apiKey.trim();
+    aiClient = new GoogleGenAI({ apiKey: apiKey.trim() });
+
+    // Save to .env file for persistence
+    try {
+      const envPath = path.join(process.cwd(), '.env');
+      let envContent = `GEMINI_API_KEY="${apiKey.trim()}"\nAPP_URL="http://localhost:${PORT}"\n`;
+      fs.writeFileSync(envPath, envContent, 'utf-8');
+    } catch (fsErr) {
+      console.warn('Could not write .env file:', fsErr);
+    }
+
+    return res.json({ success: true, message: 'API Key configured successfully' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
 
 // Image Analysis API Endpoint
 app.post('/api/analyze-image', async (req, res) => {
@@ -213,7 +240,7 @@ app.post('/api/generate-recreation', async (req, res) => {
     if (!ai) {
       return res.status(503).json({
         error:
-          'API Key no detectada. Agrega tu GEMINI_API_KEY en el archivo .env o en los ajustes para generar imágenes reales con IA.',
+          'API Key no detectada. Hacé clic en "Conectar API Key" en la barra superior para activar la generación real.',
       });
     }
 

@@ -5,10 +5,11 @@ import { DimensionCards } from './components/DimensionCards';
 import { PromptOutputPanel } from './components/PromptOutputPanel';
 import { SampleGalleryModal } from './components/SampleGalleryModal';
 import { HistoryDrawer } from './components/HistoryDrawer';
-import { RecreationModal } from './components/RecreationModal';
 import { AlertModal } from './components/AlertModal';
 import { IdentityStudio } from './components/IdentityStudio';
 import { GenerationStudio } from './components/GenerationStudio';
+import { ThemeModal, AppTheme } from './components/ThemeModal';
+import { ApiKeyModal } from './components/ApiKeyModal';
 import { SAMPLE_PORTRAITS } from './data/samples';
 import {
   AnalysisResult,
@@ -21,6 +22,7 @@ import {
 } from './types';
 import { analyzeImageWithAntigravity, buildCustomizedPrompt } from './services/antigravity';
 import { getActivePersona, saveActivePersona } from './services/identityTrainer';
+import { TiltCard } from './components/TiltCard';
 import {
   Sparkles,
   Zap,
@@ -31,15 +33,18 @@ import {
   Terminal,
   User,
   Wand2,
+  Crown,
 } from 'lucide-react';
 
 const STORAGE_KEY_HISTORY = 'photoprompt_history_v2';
 const STORAGE_KEY_LANG = 'photoprompt_lang_v2';
+const STORAGE_KEY_THEME = 'photoprompt_theme_v2';
 
 export default function App() {
   const [currentView, setCurrentView] = useState<'deconstructor' | 'persona' | 'generator'>('deconstructor');
   const [activePersona, setActivePersona] = useState<UserPersona>(getActivePersona());
   const [language, setLanguage] = useState<'en' | 'es'>('es');
+  const [theme, setTheme] = useState<AppTheme>('gold');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [currentFile, setCurrentFile] = useState<File | undefined>(undefined);
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -49,25 +54,43 @@ export default function App() {
   const [isGeminiActive, setIsGeminiActive] = useState<boolean>(false);
   const [promptForGenerator, setPromptForGenerator] = useState<string>('');
 
-  // Modals & Drawers
+  // Modals
   const [showSamplesModal, setShowSamplesModal] = useState(false);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
-  const [showRecreationModal, setShowRecreationModal] = useState(false);
   const [showAlertModal, setShowAlertModal] = useState(false);
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
 
-  // Customizer Settings
+  // Settings
   const [settings, setSettings] = useState<CustomizerSettings>({
     aspectRatio: '16:9',
     stylizeLevel: 120,
-    lightingTemp: 'neutral',
+    lightingTemp: 'rembrandt_dramatic',
     lensFocal: '85mm',
-    filmStock: 'none',
+    filmStock: 'kodak_portra',
     rawMode: true,
     qualityLevel: '8k_ultra_photoreal',
     enableIdentityLock: true,
   });
 
-  // Load preferences and initial history
+  // Apply Theme to DOM
+  useEffect(() => {
+    try {
+      const savedTheme = (localStorage.getItem(STORAGE_KEY_THEME) as AppTheme) || 'gold';
+      setTheme(savedTheme);
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch (e) {}
+  }, []);
+
+  const handleSelectTheme = (newTheme: AppTheme) => {
+    setTheme(newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+    try {
+      localStorage.setItem(STORAGE_KEY_THEME, newTheme);
+    } catch (e) {}
+  };
+
+  // Check health and load local cache
   useEffect(() => {
     try {
       const savedLang = localStorage.getItem(STORAGE_KEY_LANG);
@@ -83,7 +106,6 @@ export default function App() {
       console.warn('LocalStorage error:', e);
     }
 
-    // Check server health
     fetch('/api/health')
       .then((res) => res.json())
       .then((data) => {
@@ -101,14 +123,30 @@ export default function App() {
     }
   }, []);
 
+  const handleSaveApiKey = async (apiKey: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/config-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setIsGeminiActive(true);
+        return true;
+      }
+      return false;
+    } catch (err) {
+      return false;
+    }
+  };
+
   const saveHistoryItem = (item: HistoryItem) => {
     const updated = [item, ...history.filter((h) => h.id !== item.id)].slice(0, 30);
     setHistory(updated);
     try {
       localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(updated));
-    } catch (e) {
-      console.warn('LocalStorage save error:', e);
-    }
+    } catch (e) {}
   };
 
   const handleToggleLanguage = () => {
@@ -147,13 +185,12 @@ export default function App() {
       });
 
       const elapsed = Date.now() - startTime;
-      const remainingTime = Math.max(0, 2500 - elapsed);
+      const remainingTime = Math.max(0, 2200 - elapsed);
 
       setTimeout(() => {
         setIsScanning(false);
         setAnalysis(result);
 
-        // Auto-save to history
         const finalPrompt = buildCustomizedPrompt(
           result.dimensions,
           targetModel,
@@ -184,7 +221,6 @@ export default function App() {
     if (sample.presetData) {
       setAnalysis(sample.presetData);
     } else {
-      // If user uploaded a custom sample without preset, initiate prompt generation
       setAnalysis(null);
     }
   };
@@ -242,8 +278,8 @@ export default function App() {
     : '';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#09090B] text-zinc-100 selection:bg-[#06B6D4] selection:text-black">
-      {/* Top Navbar */}
+    <div className="flex min-h-screen flex-col bg-[var(--bg-primary)] text-zinc-100 selection:bg-[var(--accent-main)] selection:text-black">
+      {/* Top Glass Navbar */}
       <Header
         currentView={currentView}
         onSelectView={setCurrentView}
@@ -252,6 +288,8 @@ export default function App() {
         onToggleLanguage={handleToggleLanguage}
         onOpenSamples={() => setShowSamplesModal(true)}
         onOpenHistory={() => setShowHistoryDrawer(true)}
+        onOpenThemeModal={() => setShowThemeModal(true)}
+        onOpenApiKeyModal={() => setShowApiKeyModal(true)}
         historyCount={history.length}
         isGeminiActive={isGeminiActive}
       />
@@ -259,22 +297,25 @@ export default function App() {
       {/* VIEW 1: 5D DECONSTRUCTOR */}
       {currentView === 'deconstructor' && (
         <>
-          {/* Hero Showcase Section */}
-          <section className="hero-bg relative border-b border-[#27272A] px-4 py-10 sm:px-8 sm:py-16">
+          {/* Hero Showcase Section with 3D Float */}
+          <section className="relative border-b border-[var(--border-subtle)] px-4 py-12 sm:px-8 sm:py-20 overflow-hidden">
+            <div className="absolute inset-0 scan-grid opacity-40 pointer-events-none" />
+            <div className="absolute -top-32 left-1/2 -translate-x-1/2 h-96 w-96 rounded-full bg-[var(--accent-glow)] blur-[120px] pointer-events-none" />
+
             <div className="relative z-10 mx-auto max-w-7xl">
               <div className="flex flex-col items-center text-center">
-                {/* Badge */}
-                <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-4 py-1.5 backdrop-blur-md mb-4 animate-glow-pulse">
-                  <Sparkles className="h-4 w-4 text-cyan-400" />
-                  <span className="font-mono text-xs font-bold uppercase tracking-widest text-cyan-300">
+                {/* 3D Gold Badge */}
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-active)] bg-[var(--bg-card)] px-4 py-1.5 backdrop-blur-md mb-5 animate-glow-pulse shadow-xl">
+                  <Crown className="h-4 w-4 text-[var(--accent-main)]" />
+                  <span className="font-mono text-xs font-bold uppercase tracking-widest text-[var(--accent-main)]">
                     {language === 'es'
                       ? 'MOTOR 8K · BLOQUEO FACIAL 100% · ZERO HALLUCINATION'
                       : '8K ENGINE · 100% IDENTITY LOCK · ZERO HALLUCINATION'}
                   </span>
                 </div>
 
-                {/* Headline */}
-                <h1 className="max-w-4xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
+                {/* Main Headline */}
+                <h1 className="max-w-4xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl drop-shadow-2xl">
                   {language === 'es' ? (
                     <>
                       Deconstruí cualquier foto y recreala con{' '}
@@ -289,22 +330,22 @@ export default function App() {
                 </h1>
 
                 {/* Subtitle */}
-                <p className="mt-4 max-w-2xl text-sm text-zinc-400 sm:text-base">
+                <p className="mt-4 max-w-2xl text-sm text-zinc-300 sm:text-base leading-relaxed">
                   {language === 'es'
                     ? 'Subí cualquier referencia (persona a caballo, remera amarilla, etc.). Obtené un prompt 8K quirúrgico y preservá al 100% tus facciones y complexión física.'
                     : 'Upload any reference photo (person on horseback, yellow shirt, etc.). Extract surgical 8K prompts and 100% preserve your exact facial likeness & body.'}
                 </p>
 
-                {/* Quick Persona Status Pill */}
+                {/* Quick Persona Status */}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <button
                     onClick={() => setCurrentView('persona')}
-                    className="flex items-center gap-2 rounded-2xl bg-[#16161D] border border-cyan-500/40 px-4 py-2 text-xs font-bold text-cyan-300 hover:bg-[#1E1E28] transition-all shadow-lg shadow-cyan-500/10"
+                    className="flex items-center gap-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-active)] px-4 py-2.5 text-xs font-bold text-zinc-100 hover:scale-105 transition-all shadow-xl"
                   >
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
                     <span>
                       {language === 'es' ? 'Perfil Calibrado:' : 'Calibrated Persona:'}{' '}
-                      <strong className="text-white">{activePersona.name}</strong>
+                      <strong className="text-[var(--accent-main)]">{activePersona.name}</strong>
                     </span>
                   </button>
                 </div>
@@ -315,11 +356,11 @@ export default function App() {
           {/* Main Studio Content Canvas */}
           <main className="mx-auto flex-1 w-full max-w-7xl px-4 py-8 sm:px-8">
             {/* Studio Subheader */}
-            <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[#27272A] pb-4 sm:flex-row sm:items-center">
+            <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-center">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-2 w-2 rounded-full bg-[#06B6D4] shadow-[0_0_10px_#06B6D4]" />
-                  <span className="font-mono text-xs font-bold tracking-widest text-[#06B6D4] uppercase">
+                  <span className="flex h-2 w-2 rounded-full bg-[var(--accent-main)] shadow-[0_0_10px_var(--accent-main)]" />
+                  <span className="font-mono text-xs font-bold tracking-widest text-[var(--accent-main)] uppercase">
                     {language === 'es' ? 'DECONSTRUCTOR DE IMAGEN EN VIVO' : 'LIVE IMAGE DECONSTRUCTOR'}
                   </span>
                 </div>
@@ -333,9 +374,9 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setShowSamplesModal(true)}
-                  className="flex items-center gap-1.5 rounded-xl bg-[#16161D] border border-[#27272A] px-3.5 py-2 text-xs font-bold text-zinc-300 hover:bg-[#1E1E28] hover:text-white transition-all"
+                  className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-amber-400 hover:text-white transition-all shadow-md"
                 >
-                  <Camera className="h-4 w-4 text-cyan-400" />
+                  <Camera className="h-4 w-4 text-[var(--accent-main)]" />
                   {language === 'es' ? 'Cargar / Subir Referencias' : 'Load / Upload References'}
                 </button>
               </div>
@@ -377,15 +418,15 @@ export default function App() {
                 />
 
                 {!analysis && !isScanning && (
-                  <div className="rounded-3xl border border-dashed border-[#27272A] bg-[#16161D]/40 p-8 text-center">
-                    <Layers className="mx-auto mb-3 h-10 w-10 text-cyan-500/40" />
-                    <h3 className="text-sm font-semibold text-zinc-300">
+                  <div className="rounded-3xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-card)] p-8 text-center">
+                    <Layers className="mx-auto mb-3 h-10 w-10 text-[var(--accent-main)]/50" />
+                    <h3 className="text-sm font-semibold text-zinc-200">
                       {language === 'es' ? 'Esperando Escaneo Óptico' : 'Awaiting Optical Analysis'}
                     </h3>
-                    <p className="mx-auto mt-1 max-w-md text-xs text-zinc-500">
+                    <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
                       {language === 'es'
-                        ? 'Hacé clic en "Generar Prompt Universal" para deconstruir la foto y aplicar la directiva de Bloqueo Facial 100% de tu perfil.'
-                        : 'Click "Generate Universal Prompt" to deconstruct the image and apply 100% Identity Lock with your face profile.'}
+                        ? 'Hacé clic en "Generar Prompt 8K Universal" para deconstruir la foto y aplicar la directiva de Bloqueo Facial 100% de tu perfil.'
+                        : 'Click "Generate Universal 8K Prompt" to deconstruct the image and apply 100% Identity Lock with your face profile.'}
                     </p>
                   </div>
                 )}
@@ -411,17 +452,18 @@ export default function App() {
       {currentView === 'generator' && (
         <GenerationStudio
           initialPrompt={promptForGenerator || activeMasterPrompt}
+          onOpenApiKeyModal={() => setShowApiKeyModal(true)}
           language={language}
         />
       )}
 
-      {/* Professional Footer */}
-      <footer className="border-t border-[#27272A] bg-[#09090B] px-4 py-4 sm:px-8 mt-auto">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 font-mono text-[11px] text-[#A1A1AA] sm:flex-row">
+      {/* Footer */}
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-4 sm:px-8 mt-auto">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 font-mono text-[11px] text-zinc-500 sm:flex-row">
           <div className="flex items-center gap-2">
             <span>STATUS:</span>
-            <span className="font-bold text-blue-400">8K_STUDIO_V2.5</span>
-            <span className="text-[#27272A]">|</span>
+            <span className="font-bold text-[var(--accent-main)]">8K_STUDIO_V3.0</span>
+            <span className="text-zinc-700">|</span>
             <span>IDENTITY_LOCK:</span>
             <span className="text-emerald-400 font-bold">100%_CALIBRATED</span>
           </div>
@@ -430,11 +472,11 @@ export default function App() {
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>
-                ANTIGRAVITY_READY: <strong className="text-zinc-200">TRUE</strong>
+                GEMINI_API: <strong className="text-zinc-300">{isGeminiActive ? 'CONNECTED' : 'STANDBY'}</strong>
               </span>
             </span>
             <span>
-              COLOR: <strong className="text-cyan-400">PLATINUM_OBSIDIAN</strong>
+              THEME: <strong className="text-[var(--accent-main)] uppercase">{theme}</strong>
             </span>
           </div>
         </div>
@@ -455,6 +497,22 @@ export default function App() {
         onLoadItem={handleLoadHistoryItem}
         onDeleteItem={handleDeleteHistoryItem}
         onClearHistory={handleClearHistory}
+        language={language}
+      />
+
+      <ThemeModal
+        isOpen={showThemeModal}
+        onClose={() => setShowThemeModal(false)}
+        currentTheme={theme}
+        onSelectTheme={handleSelectTheme}
+        language={language}
+      />
+
+      <ApiKeyModal
+        isOpen={showApiKeyModal}
+        onClose={() => setShowApiKeyModal(false)}
+        onSaveKey={handleSaveApiKey}
+        isKeyConfigured={isGeminiActive}
         language={language}
       />
 
